@@ -64,6 +64,16 @@ GREETINGS = {
 # Regenerate with `python scripts/generate_greeting.py offline` after changing it.
 OFFLINE_MESSAGE = "I'm offline. Please connect me to a wifi network so I can answer your questions."
 
+# Also pre-recorded (assets/quota.pcm, assets/unavailable.pcm): when a provider is out
+# of credits it's often OpenAI, which is also the TTS provider, so a live apology
+# would fail for the same reason. Regenerate with
+# `python scripts/generate_greeting.py quota` / `... unavailable` after changing them.
+QUOTA_MESSAGE = (
+    "Sorry, I've run out of credits, so I can't answer right now. "
+    "Please ask a grown-up to check the account. Goodbye."
+)
+UNAVAILABLE_MESSAGE = "Sorry, none of my language models are available right now. Please try again later. Goodbye."
+
 # Checked at pickup and whenever a turn fails: a TCP connect to this host:443.
 ONLINE_CHECK_HOST = os.environ.get("ONLINE_CHECK_HOST", "api.openai.com")
 ONLINE_CHECK_TIMEOUT = float(os.environ.get("ONLINE_CHECK_TIMEOUT", "3"))

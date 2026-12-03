@@ -8,6 +8,8 @@ Usage:
     python scripts/generate_greeting.py            # regenerate every provider's greeting
     python scripts/generate_greeting.py gemini      # regenerate just one provider
     python scripts/generate_greeting.py offline     # regenerate the offline message (assets/offline.pcm)
+    python scripts/generate_greeting.py quota       # regenerate the out-of-credits message (assets/quota.pcm)
+    python scripts/generate_greeting.py unavailable # regenerate the no-models message (assets/unavailable.pcm)
 """
 
 import argparse
@@ -29,9 +31,17 @@ def _write(path: Path, text: str) -> None:
     print(f"wrote {path} ({len(audio)} bytes) for text: {text!r}")
 
 
+# Pre-recorded system messages, played when live TTS can't be relied on.
+MESSAGES = {
+    "offline": config.OFFLINE_MESSAGE,
+    "quota": config.QUOTA_MESSAGE,
+    "unavailable": config.UNAVAILABLE_MESSAGE,
+}
+
+
 def generate(provider: str) -> None:
-    if provider == "offline":
-        _write(ROOT_ASSETS_DIR / "offline.pcm", config.OFFLINE_MESSAGE)
+    if provider in MESSAGES:
+        _write(ROOT_ASSETS_DIR / f"{provider}.pcm", MESSAGES[provider])
     else:
         _write(ASSETS_DIR / f"{provider}.pcm", config.GREETINGS[provider])
 
@@ -41,12 +51,12 @@ def main() -> None:
     parser.add_argument(
         "provider",
         nargs="?",
-        choices=sorted(config.GREETINGS) + ["offline"],
-        help="provider greeting to regenerate, or 'offline' (default: everything)",
+        choices=sorted(config.GREETINGS) + sorted(MESSAGES),
+        help="provider greeting to regenerate, or a system message: offline, quota, unavailable (default: everything)",
     )
     args = parser.parse_args()
 
-    providers = [args.provider] if args.provider else sorted(config.GREETINGS) + ["offline"]
+    providers = [args.provider] if args.provider else sorted(config.GREETINGS) + sorted(MESSAGES)
     for provider in providers:
         generate(provider)
 

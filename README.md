@@ -185,6 +185,21 @@ changing `OFFLINE_MESSAGE` in `cloud_phone/config.py`, regenerate it:
 python scripts/generate_greeting.py offline
 ```
 
+## When a provider is out of credits
+
+If a turn fails because a provider is out of credits or rate-limited, the phone
+plays `assets/quota.pcm` ("Sorry, I've run out of credits…") and ends the call.
+If every model in `LLM_PROVIDERS` fails, it plays `assets/unavailable.pcm`. Both
+are pre-recorded for the same reason as the offline clip: the provider that ran
+out is often OpenAI, which also does text-to-speech, so a live apology would fail
+too. The journal (`journalctl -u cloud-phone`) says which provider failed. After
+changing `QUOTA_MESSAGE` or `UNAVAILABLE_MESSAGE` in `cloud_phone/config.py`:
+
+```bash
+python scripts/generate_greeting.py quota
+python scripts/generate_greeting.py unavailable
+```
+
 ## Running
 
 ```bash

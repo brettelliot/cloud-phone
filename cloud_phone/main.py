@@ -16,7 +16,7 @@ from .trigger import get_trigger
 sys.stdout.reconfigure(line_buffering=True)
 
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets" / "greetings"
-OFFLINE_AUDIO_PATH = ASSETS_DIR.parent / "offline.pcm"
+MESSAGES_DIR = ASSETS_DIR.parent  # offline.pcm, quota.pcm, unavailable.pcm
 
 
 def _load_greeting_audio(provider: str) -> bytes:
@@ -32,18 +32,20 @@ def _load_greeting_audio(provider: str) -> bytes:
     return path.read_bytes()
 
 
-def _load_offline_audio() -> bytes | None:
-    """Loads the pre-recorded "I'm offline" clip. It has to be pre-recorded because
-    TTS needs the internet too. Missing is tolerated (with a warning) so a stale
-    checkout still runs; offline calls then just end silently like before.
+def _load_message_audio(name: str) -> bytes | None:
+    """Loads a pre-recorded system message (offline, quota, unavailable). These are
+    pre-recorded because they're played exactly when live TTS can't be trusted: no
+    internet, or OpenAI (the TTS provider) out of credits. Missing is tolerated
+    (with a warning) so a stale checkout still runs; that case then ends silently.
     """
-    if not OFFLINE_AUDIO_PATH.exists():
+    path = MESSAGES_DIR / f"{name}.pcm"
+    if not path.exists():
         print(
-            f"[offline] warning: {OFFLINE_AUDIO_PATH} is missing, so the phone can't say it's offline. "
-            f"Run `python scripts/generate_greeting.py offline` to generate it."
+            f"[{name}] warning: {path} is missing, so the phone can't say this message. "
+            f"Run `python scripts/generate_greeting.py {name}` to generate it."
         )
         return None
-    return OFFLINE_AUDIO_PATH.read_bytes()
+    return path.read_bytes()
 
 
 @contextmanager
@@ -53,28 +55,9 @@ def timed(label: str):
     print(f"[timing] {label}: {time.perf_counter() - start:.2f}s")
 
 
-def _apologize_and_end_call(e: QuotaExceededError, trigger) -> None:
-    print(f"[quota] {e}")
-    message = f"Sorry, I've hit my usage quota for {e.provider}. Please try again later. Goodbye."
-    try:
-        audio_io.play_with_comfort_noise(lambda: tts.synthesize_stream(message), tts.PCM_SAMPLE_RATE, trigger)
-    except QuotaExceededError:
-        print("[quota] couldn't speak the apology either -- TTS quota is also exhausted")
-
-
-def _apologize_and_end_call_all_failed(e: AllProvidersFailedError, trigger) -> None:
-    print(f"[fallback] {e}")
-    message = "Sorry, none of my language models are available right now. Please try again later. Goodbye."
-    try:
-        audio_io.play_with_comfort_noise(lambda: tts.synthesize_stream(message), tts.PCM_SAMPLE_RATE, trigger)
-    except QuotaExceededError:
-        print("[fallback] couldn't speak the apology either -- TTS quota is also exhausted")
-
-
-def _say_offline(trigger, offline_audio: bytes | None) -> None:
-    print("[offline] no internet connection")
-    if offline_audio:
-        audio_io.play_pcm_stream([offline_audio], tts.PCM_SAMPLE_RATE, trigger)
+def _play_message(audio: bytes | None, trigger) -> None:
+    if audio:
+        audio_io.play_pcm_stream([audio], tts.PCM_SAMPLE_RATE, trigger)
 
 
 def _wait_for_hangup(trigger) -> None:
@@ -86,9 +69,10 @@ def _wait_for_hangup(trigger) -> None:
         time.sleep(0.1)
 
 
-def handle_call(trigger, greeting_audio: bytes, offline_audio: bytes | None) -> None:
+def handle_call(trigger, greeting_audio: bytes, messages: dict[str, bytes | None]) -> None:
     if not connectivity.is_online():
-        _say_offline(trigger, offline_audio)
+        print("[offline] no internet connection")
+        _play_message(messages["offline"], trigger)
         _wait_for_hangup(trigger)
         print("Call ended.\n")
         return
@@ -123,14 +107,17 @@ def handle_call(trigger, greeting_audio: bytes, offline_audio: bytes | None) -> 
             with timed("reply (wait+playback)"):
                 audio_io.play_with_comfort_noise(produce, tts.PCM_SAMPLE_RATE, trigger)
         except Exception as e:
-            # Check connectivity first: offline, the TTS apologies below would fail too.
+            # Check connectivity first, so an offline failure gets the offline message
+            # rather than a misleading quota/unavailable one.
             if not connectivity.is_online():
                 print(f"[offline] turn failed: {e!r}")
-                _say_offline(trigger, offline_audio)
+                _play_message(messages["offline"], trigger)
             elif isinstance(e, QuotaExceededError):
-                _apologize_and_end_call(e, trigger)
+                print(f"[quota] {e}")
+                _play_message(messages["quota"], trigger)
             elif isinstance(e, AllProvidersFailedError):
-                _apologize_and_end_call_all_failed(e, trigger)
+                print(f"[fallback] {e}")
+                _play_message(messages["unavailable"], trigger)
             else:
                 raise
             _wait_for_hangup(trigger)
@@ -152,7 +139,7 @@ def handle_call(trigger, greeting_audio: bytes, offline_audio: bytes | None) -> 
 def main() -> None:
     trigger = get_trigger(config.PHONE_TRIGGER, config.HOOK_GPIO_PIN)
     greeting_audio = _load_greeting_audio(config.LLM_PROVIDER_CHAIN[0])
-    offline_audio = _load_offline_audio()
+    messages = {name: _load_message_audio(name) for name in ("offline", "quota", "unavailable")}
     with timed("warmup"):
         tts.warm_up()
         if config.STT_PROVIDER == "openai":
@@ -162,7 +149,7 @@ def main() -> None:
     print(f"Ready. Using '{config.PHONE_TRIGGER}' trigger.")
     while True:
         trigger.wait_for_pickup()
-        handle_call(trigger, greeting_audio, offline_audio)
+        handle_call(trigger, greeting_audio, messages)
 
 
 if __name__ == "__main__":
