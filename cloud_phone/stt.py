@@ -1,6 +1,6 @@
 """Speech-to-text via either OpenAI Whisper or the Wispr Flow REST API.
 
-Select with the STT_PROVIDER env var ("openai" or "wispr").
+Select with the STT_PROVIDER env var ("openai", the default, or "wispr").
 Wispr docs: https://api-docs.wisprflow.ai/rest_api_transcribe
 Both providers accept the 16kHz WAV bytes produced by
 audio_io.audio_to_wav_bytes() directly.

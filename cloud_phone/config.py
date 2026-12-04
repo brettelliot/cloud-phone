@@ -44,8 +44,8 @@ OPENAI_CHAT_MODEL = os.environ.get("OPENAI_CHAT_MODEL", "gpt-4o-mini")  # only u
 TTS_MODEL = os.environ.get("TTS_MODEL", "tts-1")
 TTS_VOICE = os.environ.get("TTS_VOICE", "alloy")
 
-# "wispr" (Wispr Flow REST API) or "openai" (Whisper)
-STT_PROVIDER = os.environ.get("STT_PROVIDER", "wispr")
+# "openai" (Whisper, via OPENAI_API_KEY) or "wispr" (Wispr Flow REST API, needs WISPR_FLOW_API_KEY)
+STT_PROVIDER = os.environ.get("STT_PROVIDER", "openai")
 STT_MODEL = os.environ.get("STT_MODEL", "whisper-1")  # only used when STT_PROVIDER=openai
 WISPR_FLOW_LANGUAGE = os.environ.get("WISPR_FLOW_LANGUAGE", "en")
 

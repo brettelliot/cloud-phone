@@ -15,7 +15,7 @@ between them), and speech-to-text/text-to-speech.
    no synthesis latency before the caller hears anything. The greeting used
    is for the first provider in `LLM_PROVIDERS`.
 3. Record until the caller stops talking (silence detection), transcribe it
-   (`stt.py`, via Wispr Flow or OpenAI Whisper), send it to the `LLM_PROVIDERS`
+   (`stt.py`, via OpenAI Whisper or Wispr Flow), send it to the `LLM_PROVIDERS`
    fallback chain (`assistant.py`, keeping the conversation history for the
    call; if a provider fails for any reason, the next one in the chain is
    tried automatically), and speak the reply back (`tts.py`, via OpenAI TTS).
@@ -136,14 +136,14 @@ defaults; the notable ones:
 
 | Variable | Purpose |
 |---|---|
-| `OPENAI_API_KEY` | Required. Used for TTS, STT if `STT_PROVIDER=openai`, moderation, and replies if `openai` is in `LLM_PROVIDERS`. |
+| `OPENAI_API_KEY` | Required. Used for TTS, STT (with the default `STT_PROVIDER=openai`), moderation, and replies if `openai` is in `LLM_PROVIDERS`. |
 | `LLM_PROVIDERS` | Comma-separated fallback chain of `claude`, `gemini`, `openai`, tried in order per reply. Defaults to `gemini,openai,claude`; falls through to the next provider on any failure (overloaded, out of quota, network error, missing key, etc.) within the same turn. |
 | `ANTHROPIC_API_KEY` | Required if `claude` is in `LLM_PROVIDERS`. |
 | `CLAUDE_MODEL` | Defaults to `claude-sonnet-5`. |
 | `GEMINI_API_KEY` | Required if `gemini` is in `LLM_PROVIDERS`. Get one at https://aistudio.google.com/apikey. |
 | `GEMINI_MODEL` | Defaults to `gemini-flash-latest`. |
 | `OPENAI_CHAT_MODEL` | Used for replies if `openai` is in `LLM_PROVIDERS`. Defaults to `gpt-4o-mini`. |
-| `STT_PROVIDER` | `wispr` (default) or `openai`. |
+| `STT_PROVIDER` | `openai` (default, Whisper via `OPENAI_API_KEY`) or `wispr`. |
 | `WISPR_FLOW_API_KEY` | Required if `STT_PROVIDER=wispr`. Get one at https://platform.wisprflow.ai/. |
 | `PHONE_TRIGGER` | `keyboard` (default, for development) or `gpio` (real hook switch). |
 | `HOOK_GPIO_PIN` | BCM pin number for the hook switch. Default `17`. |
@@ -306,5 +306,5 @@ The user password is also reset to the one set in the Imager.
   `INPUT_DEVICE`/`OUTPUT_DEVICE` in `.env` explicitly.
 - **Pickup/hangup logic seems inverted**: see "Wiring the hook switch" above
   — flip the assumption in `GPIOTrigger.is_hung_up()`.
-- **`WISPR_FLOW_API_KEY is not set` error**: either set it, or switch
-  `STT_PROVIDER=openai` to use Whisper instead.
+- **`WISPR_FLOW_API_KEY is not set` error**: you have `STT_PROVIDER=wispr`;
+  either set the key, or switch back to the default `STT_PROVIDER=openai`.
